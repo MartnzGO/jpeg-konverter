@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JPEG-konverter</title>
+<meta name="claude:search" content="Képkonvertáló eszköz, amely PNG, WebP, GIF, BMP, AVIF, HEIC, TIFF, SVG képeket és PDF oldalakat alakít JPEG formátumba az eredeti felbontás megtartásával. Akárhány fájl vagy egész mappa behúzható, a kész JPEG-ek egyenként vagy egy ZIP-ben tölthetők le. Fotólabor-hangulatú felület piros fejléccel és filmkocka-szerű előnézetekkel. Más néven: kötegelt képátalakító, image to JPG converter.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool, calm and precise
+   IDEA a photo lab: drop-off counter on the safelight-red band, prints come back as a contact sheet of film frames
+   PICTURE the drop zone itself, then the contact sheet of converted frames with sprocket edges
+   COLOUR safelight red band, white paper ground, near-black film frames, red as the one accent
+   TYPE Archivo 800 display + Inter text
+   LAYOUT laptop: red band with title and settings, drop zone overlapping its lower edge, status bar, auto-fill grid; phone: same order stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#171717,#ededed);--mute:light-dark(#5c5c5c,#a3a3a3);--line:light-dark(#e4e2df,#2c2c2c);--panel:light-dark(#f6f5f3,#1b1b1b);--red:light-dark(#c8341f,#9e2a19);--acc:light-dark(#c8341f,#ff6a52);--film:#1a1a1a;--ok:light-dark(#1f7a3d,#5fd18a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--red);color:#fff;padding-top:clamp(24px,4vw,48px);padding-bottom:96px}
+h1{font:800 clamp(32px,5vw,52px)/1.05 Archivo,Inter,sans-serif;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.lead{margin:0;max-width:62ch;color:#fff;opacity:.95}
+.top{display:flex;flex-wrap:wrap;gap:20px 40px;align-items:flex-end;justify-content:space-between}
+.set{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end}
+.set label{display:grid;gap:4px;font-size:14px;font-weight:500}
+.set input[type=range]{width:150px;accent-color:#fff;height:28px}
+.set select,.set input[type=color]{font:16px Inter,sans-serif;height:40px;border-radius:8px;border:1px solid rgba(255,255,255,.6);background:rgba(0,0,0,.18);color:#fff;padding:0 8px}
+.set select option{color:#171717}
+.set input[type=color]{width:56px;padding:3px}
+.qv{font-variant-numeric:tabular-nums}
+.drop{margin-top:-64px;background:var(--bg);border:2px dashed color-mix(in srgb,var(--ink) 30%,transparent);border-radius:16px;padding:clamp(24px,4vw,44px);display:grid;gap:14px;justify-items:center;text-align:center;box-shadow:0 1px 0 var(--line);transition:border-color .15s,background .15s}
+.drop.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--bg))}
+.drop h2{font:800 clamp(22px,3vw,30px)/1.1 Archivo,Inter,sans-serif;margin:0;letter-spacing:-.01em}
+.drop p{margin:0;color:var(--mute)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+button,.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mute)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.pri:hover{filter:brightness(1.08)}
+button:disabled{opacity:.45;cursor:default}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:0;margin:4px 0 0;list-style:none}
+.chips li{font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line)}
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding-block:12px;margin-top:20px}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.stat{flex:1 1 260px;display:grid;gap:6px}
+.stat b{font-variant-numeric:tabular-nums}
+.meter{height:6px;border-radius:9px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.msg{font-size:14px;color:var(--mute);min-height:1.4em}
+.sheet{padding-block:24px 64px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}
+.card{display:grid;grid-template-rows:auto 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.frame{background:var(--film);padding:14px 10px;position:relative;aspect-ratio:4/3;display:grid;place-items:center}
+.frame::before,.frame::after{content:"";position:absolute;left:8px;right:8px;height:6px;background:repeating-linear-gradient(90deg,#3b3b3b 0 8px,transparent 8px 16px);border-radius:2px}
+.frame::before{top:4px}.frame::after{bottom:4px}
+.frame img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.frame .ph{color:#9a9a9a;font-size:14px}
+.spin{width:28px;height:28px;border-radius:50%;border:3px solid #444;border-top-color:#ff6a52;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}.meter i{transition:none}}
+.info{padding:12px;display:grid;gap:6px;align-content:start}
+.nm{font-weight:600;font-size:15px;overflow-wrap:anywhere;line-height:1.3}
+.dims{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.dims span{white-space:nowrap}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:4px}
+.tag{font-size:13px;font-weight:600;white-space:nowrap}
+.tag.ok{color:var(--ok)}.tag.err{color:var(--acc)}
+.card button{min-height:40px;padding:0 14px;font-size:15px}
+.empty{color:var(--mute);text-align:center;padding:24px 0}
+.note{font-size:13px;color:var(--mute);margin-top:28px;max-width:80ch}
+@media(max-width:600px){header{padding-bottom:84px}.set input[type=range]{width:120px}.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.drop{margin-top:-60px}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap top">
+    <div>
+      <h1>JPEG-konverter</h1>
+      <p class="lead">Húzz be akárhány képet vagy PDF-et, és JPEG-ként kapod vissza, ugyanabban a felbontásban. Minden a böngésződben történik, semmi nem töltődik fel sehová.</p>
+    </div>
+    <div class="set">
+      <label for="q">Minőség <span class="qv" id="qv">92</span>
+        <input type="range" id="q" min="50" max="100" value="92">
+      </label>
+      <label for="bgc">Átlátszó rész
+        <input type="color" id="bgc" value="#ffffff" title="Az átlátszó területek kitöltőszíne">
+      </label>
+      <label for="dpi">PDF felbontás
+        <select id="dpi">
+          <option value="72">72 DPI</option>
+          <option value="150" selected>150 DPI</option>
+          <option value="300">300 DPI</option>
+          <option value="600">600 DPI</option>
+        </select>
+      </label>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="band"><div class="wrap">
+    <section class="drop" id="drop" aria-label="Fájlok behúzása">
+      <h2>Húzd ide a fájlokat vagy mappákat</h2>
+      <p>Vagy válaszd ki őket kézzel. A sorrend és a fájlnevek megmaradnak.</p>
+      <div class="btns">
+        <button class="pri" id="pick" type="button">Fájlok kiválasztása</button>
+        <button id="pickDir" type="button">Mappa kiválasztása</button>
+      </div>
+      <ul class="chips" aria-label="Támogatott formátumok">
+        <li>PNG</li><li>WebP</li><li>GIF</li><li>BMP</li><li>AVIF</li><li>HEIC / HEIF</li><li>TIFF</li><li>SVG</li><li>ICO</li><li>JPEG</li><li>PDF</li>
+      </ul>
+      <input type="file" id="f" multiple hidden accept="image/*,.pdf,.heic,.heif,.tif,.tiff,.avif,.jfif,.ico,.svg">
+      <input type="file" id="fd" multiple hidden webkitdirectory>
+    </section>
+  </div></div>
+
+  <div class="bar band" id="bar">
+    <div class="wrap">
+      <div class="stat">
+        <div><b id="cnt">0 fájl</b> <span class="msg" id="msg">Még nincs feldolgozott kép.</span></div>
+        <div class="meter"><i id="prog"></i></div>
+      </div>
+      <button class="pri" id="zip" type="button" disabled>Összes letöltése (.zip)</button>
+      <button id="clear" type="button" disabled>Lista törlése</button>
+    </div>
+  </div>
+
+  <section class="sheet band" aria-label="Eredmények">
+    <div class="wrap">
+      <div class="grid" id="grid"></div>
+      <p class="empty" id="empty">A konvertált képek itt jelennek meg, filmkockákként.</p>
+      <p class="note">A pixelméret minden képnél változatlan marad. Az átlátszó területeket a JPEG nem ismeri, ezeket a választott színnel tölti ki. Animált GIF-ből és WebP-ből az első képkocka lesz JPEG. A PDF-nek nincs pixelfelbontása, ezért minden oldala a választott DPI szerint készül el, oldalanként külön JPEG-ként.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const grid=$('grid'),drop=$('drop');
+const items=[];let busy=false,dl=null,skip=0;
+const LIBS={
+  pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  pdfw:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+  heic:'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js',
+  tif:'https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js'
+};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=b=>b<1024?b+' B':b<1048576?(b/1024).toLocaleString('hu-HU',{maximumFractionDigits:0})+' KB':(b/1048576).toLocaleString('hu-HU',{maximumFractionDigits:1})+' MB';
+const nf=n=>n.toLocaleString('hu-HU');
+
+/* settings, remembered per browser */
+const S={q:92,bg:'#ffffff',dpi:150};
+try{Object.assign(S,JSON.parse(localStorage.getItem('jpegconv')||'{}'))}catch(e){}
+$('q').value=S.q;$('qv').textContent=S.q;$('bgc').value=S.bg;$('dpi').value=String(S.dpi);
+const save=()=>{try{localStorage.setItem('jpegconv',JSON.stringify(S))}catch(e){}};
+$('q').addEventListener('input',e=>{S.q=+e.target.value;$('qv').textContent=S.q;save()});
+$('bgc').addEventListener('input',e=>{S.bg=e.target.value;save()});
+$('dpi').addEventListener('change',e=>{S.dpi=+e.target.value;save()});
+
+/* downloads capability (null outside claude.ai) */
+if(window.claude&&window.claude.use){window.claude.use('downloads').then(d=>{dl=d}).catch(()=>{})}
+async function give(name,blob){
+  if(dl){
+    try{await dl.save({filename:name,data:blob});return true}
+    catch(e){
+      const c=e&&e.code;
+      if(c==='declined'){say('A letöltést elutasítottad.');return false}
+      if(c==='rate_limited'){say('Egy letöltési ablak már nyitva van, előbb azt zárd le.');return false}
+      if(c==='host_unavailable'){say('Ez az alkalmazás nem tud fájlt menteni. Nyisd meg böngészőben vagy számítógépen.');return false}
+      if(c==='too_large'){say('A fájl túl nagy ehhez a mentéshez. Töltsd le a képeket egyenként.');return false}
+      say('A letöltés itt nem érhető el.');return false;
+    }
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);return true;
+}
+const say=t=>{$('msg').textContent=t};
+
+/* script loader for the decoders that browsers lack */
+const loaded={};
+const load=src=>loaded[src]||(loaded[src]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete loaded[src];no(new Error('Nem sikerült betölteni a dekódolót. Ellenőrizd az internetkapcsolatot.'))};document.head.append(s)}));
+
+/* file intake */
+const kind=f=>{const n=f.name.toLowerCase(),t=(f.type||'').toLowerCase();
+  if(t==='application/pdf'||n.endsWith('.pdf'))return'pdf';
+  if(/hei[cf]/.test(t)||/\.hei[cf]$/.test(n))return'heic';
+  if(/tiff/.test(t)||/\.tiff?$/.test(n))return'tif';
+  if(t.startsWith('image/')||/\.(png|webp|gif|bmp|avif|jpe?g|jfif|svg|ico)$/.test(n))return'img';
+  return null};
+const base=n=>n.replace(/\.[^.\/]+$/,'')||'kep';
+const ext=n=>{const m=n.match(/\.([^.]+)$/);return m?m[1].toUpperCase():'?'};
+let seq=0;
+function add(files){
+  for(const f of files){
+    const k=kind(f);
+    if(!k){skip++;continue}
+    items.push({id:++seq,file:f,kind:k,src:f.name,fmt:k==='pdf'?'PDF':ext(f.name),state:'wait',outs:[]});
+  }
+  render();
+  run();
+}
+async function walk(entry,out){
+  if(entry.isFile){await new Promise(r=>entry.file(f=>{out.push(f);r()},r));return}
+  if(entry.isDirectory){const rd=entry.createReader();let batch;
+    do{batch=await new Promise(r=>rd.readEntries(r,()=>r([])));for(const e of batch)await walk(e,out)}while(batch.length)}
+}
+['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();drop.classList.add('on')}));
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)drop.classList.remove('on')});
+document.addEventListener('drop',async e=>{
+  e.preventDefault();drop.classList.remove('on');
+  const dt=e.dataTransfer,list=[];
+  const ents=[...(dt.items||[])].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
+  if(ents.length){for(const en of ents)await walk(en,list)}else list.push(...dt.files);
+  list.sort((a,b)=>(a.webkitRelativePath||a.name).localeCompare(b.webkitRelativePath||b.name,'hu',{numeric:true}));
+  add(list);
+});
+$('pick').onclick=()=>$('f').click();
+$('pickDir').onclick=()=>$('fd').click();
+$('f').onchange=e=>{add([...e.target.files]);e.target.value=''};
+$('fd').onchange=e=>{const l=[...e.target.files].sort((a,b)=>a.webkitRelativePath.localeCompare(b.webkitRelativePath,'hu',{numeric:true}));add(l);e.target.value=''};
+
+/* decoding: each returns a list of {src:drawable,w,h,label} */
+async function decodeNative(blob){
+  try{const b=await createImageBitmap(blob,{imageOrientation:'from-image'});return{src:b,w:b.width,h:b.height}}catch(e){}
+  const url=URL.createObjectURL(blob);
+  try{const img=new Image();img.decoding='async';img.src=url;await img.decode();
+    return{src:img,w:img.naturalWidth||1024,h:img.naturalHeight||1024,url}}
+  catch(e){URL.revokeObjectURL(url);return null}
+}
+async function decode(it){
+  if(it.kind==='img'||it.kind==='heic'||it.kind==='tif'){
+    const n=await decodeNative(it.file);
+    if(n)return[n];
+  }
+  if(it.kind==='heic'){
+    await load(LIBS.heic);
+    const png=await window.heic2any({blob:it.file,toType:'image/png'});
+    const n=await decodeNative(Array.isArray(png)?png[0]:png);
+    if(n)return[n];
+    throw new Error('A HEIC kép nem olvasható.');
+  }
+  if(it.kind==='tif'){
+    await load(LIBS.tif);
+    const buf=await it.file.arrayBuffer(),U=window.UTIF,ifds=U.decode(buf);
+    const ifd=ifds[0];U.decodeImage(buf,ifd,ifds);
+    const rgba=U.toRGBA8(ifd),w=ifd.width,h=ifd.height;
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer,rgba.byteOffset,w*h*4),w,h),0,0);
+    return[{src:c,w,h}];
+  }
+  if(it.kind==='pdf')return null;
+  throw new Error('Ezt a fájlt a böngésző nem tudja megnyitni.');
+}
+
+/* encoding */
+const MAXSIDE=16384,MAXAREA=200e6;
+function canvasFor(w,h){
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d');x.fillStyle=S.bg;x.fillRect(0,0,w,h);return[c,x];
+}
+const toBlob=(c,q)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
+async function finish(it,c,name,w,h){
+  const blob=await toBlob(c,S.q/100);
+  if(!blob)throw new Error('A kép túl nagy ehhez a böngészőhöz ('+nf(w)+' × '+nf(h)+' px).');
+  const tw=Math.min(360,w),th=Math.max(1,Math.round(h*tw/w));
+  const t=document.createElement('canvas');t.width=tw;t.height=th;
+  const tx=t.getContext('2d');tx.imageSmoothingQuality='high';tx.drawImage(c,0,0,tw,th);
+  const tb=await toBlob(t,.8);
+  c.width=c.height=0;
+  const crc=crc32(new Uint8Array(await blob.arrayBuffer()));
+  it.outs.push({name,blob,w,h,crc,thumb:tb?URL.createObjectURL(tb):''});
+}
+async function convert(it){
+  const b=base(it.src);
+  if(it.kind==='pdf'){
+    await load(LIBS.pdf);
+    const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc=LIBS.pdfw;
+    const doc=await lib.getDocument({data:new Uint8Array(await it.file.arrayBuffer()),isEvalSupported:false}).promise;
+    it.pages=doc.numPages;const pad=String(doc.numPages).length;
+    for(let p=1;p<=doc.numPages;p++){
+      it.note=p+' / '+doc.numPages+'. oldal';paint(it);
+      const pg=await doc.getPage(p);
+      let sc=S.dpi/72,vp=pg.getViewport({scale:sc});
+      const lim=Math.min(1,MAXSIDE/Math.max(vp.width,vp.height),Math.sqrt(MAXAREA/(vp.width*vp.height)));
+      if(lim<1){sc*=lim;vp=pg.getViewport({scale:sc});it.capped=true}
+      const w=Math.floor(vp.width),h=Math.floor(vp.height),[c,x]=canvasFor(w,h);
+      await pg.render({canvasContext:x,viewport:vp,background:S.bg}).promise;
+      pg.cleanup();
+      await finish(it,c,doc.numPages>1?b+'-'+String(p).padStart(pad,'0')+'.jpg':b+'.jpg',w,h);
+    }
+    doc.destroy();it.note='';return;
+  }
+  const frames=await decode(it);
+  for(const fr of frames){
+    const [c,x]=canvasFor(fr.w,fr.h);
+    x.drawImage(fr.src,0,0,fr.w,fr.h);
+    if(fr.src.close)fr.src.close();if(fr.url)URL.revokeObjectURL(fr.url);
+    await finish(it,c,b+'.jpg',fr.w,fr.h);
+  }
+}
+async function run(){
+  if(busy)return;busy=true;
+  let it;
+  while((it=items.find(i=>i.state==='wait'))){
+    it.state='work';paint(it);status();
+    try{await convert(it);it.state='done'}
+    catch(e){it.state='err';it.error=(e&&e.message)||'Ismeretlen hiba.'}
+    paint(it);status();
+  }
+  busy=false;status();
+}
+
+/* view */
+function cardHTML(it){
+  const o=it.outs[0];
+  let frame='<span class="ph">Várakozik</span>';
+  if(it.state==='work')frame='<div class="spin" aria-label="Feldolgozás"></div>';
+  if(o&&o.thumb)frame='<img alt="" src="'+o.thumb+'">';
+  if(it.state==='err')frame='<span class="ph">Nem sikerült</span>';
+  const outB=it.outs.reduce((s,x)=>s+x.blob.size,0);
+  let dims='<span>'+esc(it.fmt)+' · '+fmt(it.file.size)+'</span>';
+  if(it.state==='done'&&o){
+    dims=it.kind==='pdf'
+      ? '<span>'+nf(it.outs.length)+' oldal</span> · <span>'+nf(o.w)+' × '+nf(o.h)+' px</span> · <span>'+S.dpi+' DPI</span>'
+      : '<span>'+nf(o.w)+' × '+nf(o.h)+' px</span>';
+    dims+='<br><span>'+esc(it.fmt)+' '+fmt(it.file.size)+'</span> → <span>JPG '+fmt(outB)+'</span>';
+  }
+  let tag='',btn='';
+  if(it.state==='work')tag='<span class="tag">'+(it.note?esc(it.note):'Konvertálás…')+'</span>';
+  if(it.state==='wait')tag='<span class="tag">Sorban áll</span>';
+  if(it.state==='done'){tag='<span class="tag ok">'+(it.capped?'Kész (méret a böngésző határán)':'Kész, felbontás változatlan')+'</span>';
+    btn='<button type="button" data-dl="'+it.id+'">'+(it.outs.length>1?'Letöltés (.zip)':'Letöltés')+'</button>'}
+  if(it.state==='err')tag='<span class="tag err">'+esc(it.error)+'</span>';
+  return '<div class="frame">'+frame+'</div><div class="info"><div class="nm">'+esc(it.src)+'</div><div class="dims">'+dims+'</div><div class="row">'+tag+btn+'</div></div>';
+}
+function paint(it){
+  let el=document.getElementById('c'+it.id);
+  if(!el){el=document.createElement('article');el.className='card';el.id='c'+it.id;grid.append(el)}
+  el.innerHTML=cardHTML(it);
+}
+function render(){for(const it of items)if(!document.getElementById('c'+it.id))paint(it);status()}
+function status(){
+  const n=items.length,done=items.filter(i=>i.state==='done').length,err=items.filter(i=>i.state==='err').length;
+  const outs=items.flatMap(i=>i.outs),fin=done+err;
+  $('cnt').textContent=nf(n)+' fájl';
+  $('prog').style.width=(n?fin/n*100:0)+'%';
+  $('empty').hidden=n>0;
+  $('zip').disabled=!outs.length;$('clear').disabled=!n||busy;
+  $('zip').textContent=outs.length===1?'Letöltés (.jpg)':'Összes letöltése (.zip)';
+  if(!n){say(skip?nf(skip)+' fájl kimaradt, mert nem kép vagy PDF.':'Még nincs feldolgozott kép.');return}
+  const sz=outs.reduce((s,o)=>s+o.blob.size,0);
+  say(busy?'Feldolgozás: '+nf(fin)+' / '+nf(n)+' kész':nf(outs.length)+' JPEG kész, összesen '+fmt(sz)+(err?' · '+nf(err)+' hibás fájl':'')+(skip?' · '+nf(skip)+' kihagyva (nem kép vagy PDF)':''));
+}
+grid.addEventListener('click',e=>{
+  const b=e.target.closest('[data-dl]');if(!b)return;
+  const it=items.find(i=>i.id===+b.dataset.dl);if(!it)return;
+  if(it.outs.length===1)give(it.outs[0].name,it.outs[0].blob);
+  else give(base(it.src)+'-jpg.zip',zip(it.outs));
+});
+$('zip').onclick=()=>{
+  const outs=items.flatMap(i=>i.outs);if(!outs.length)return;
+  if(outs.length===1)give(outs[0].name,outs[0].blob);
+  else give('jpeg-kepek.zip',zip(outs));
+};
+$('clear').onclick=()=>{
+  if(busy)return;
+  for(const it of items)for(const o of it.outs)if(o.thumb)URL.revokeObjectURL(o.thumb);
+  items.length=0;skip=0;grid.innerHTML='';status();
+};
+
+/* CRC-32 and an uncompressed ZIP writer (JPEG is already compressed) */
+const T=new Uint32Array(256);
+for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;T[n]=c>>>0}
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=T[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zip(outs){
+  const enc=new TextEncoder(),parts=[],cen=[],used=new Set();
+  const d=new Date(),tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+  let off=0;
+  for(const o of outs){
+    let nm=o.name,i=2;while(used.has(nm.toLowerCase()))nm=o.name.replace(/\.jpg$/,'')+' ('+(i++)+').jpg';used.add(nm.toLowerCase());
+    const nb=enc.encode(nm),sz=o.blob.size;
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);
+    h.setUint16(10,tm,true);h.setUint16(12,dt,true);h.setUint32(14,o.crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);
+    h.setUint16(26,nb.length,true);h.setUint16(28,0,true);
+    parts.push(h.buffer,nb,o.blob);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);
+    c.setUint16(12,tm,true);c.setUint16(14,dt,true);c.setUint32(16,o.crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);
+    c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
+    cen.push(c.buffer,nb);
+    off+=30+nb.length+sz;
+  }
+  const cs=cen.reduce((s,x)=>s+x.byteLength,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,outs.length,true);e.setUint16(10,outs.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,e.buffer],{type:'application/zip'});
+}
+status();
+}
+</script>
+</body>
+</html>
